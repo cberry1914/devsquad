@@ -55,6 +55,10 @@ class Registry:
             )
         return self.get(slug)  # type: ignore[return-value]
 
+    def set_status(self, name: str, status: str) -> None:
+        with closing(self._connect()) as conn, conn:
+            conn.execute("UPDATE projects SET status=? WHERE name=?", (status, name))
+
     def get(self, name: str) -> Project | None:
         with closing(self._connect()) as conn:
             row = conn.execute("SELECT * FROM projects WHERE name=?", (name,)).fetchone()

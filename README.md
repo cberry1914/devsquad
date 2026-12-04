@@ -17,4 +17,4 @@ pytest
 ```
 
 ## Status
-Foundation only: CLI menu, project registry, LLM connection check. Agent pipeline comes next.
+Foundation plus the Orchestrator agent: new projects get a spec at `<project>/.devsquad/spec.md`. Architect, developer, QA, security and instructor come next.

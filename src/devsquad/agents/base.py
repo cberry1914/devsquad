@@ -6,12 +6,13 @@ from devsquad.config import Settings
 class Agent:
     role = "agent"
     system_prompt = "You are a helpful assistant."
+    max_tokens: int | None = None
 
     def __init__(self, settings: Settings):
         self.settings = settings
 
     def run(self, prompt: str) -> str:
-        return llm.ask(self.settings, self.system_prompt, prompt)
+        return llm.ask(self.settings, self.system_prompt, prompt, self.max_tokens)
 
 
 class PingAgent(Agent):

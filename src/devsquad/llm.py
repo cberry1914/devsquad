@@ -8,7 +8,7 @@ class LLMError(RuntimeError):
     pass
 
 
-def ask(settings: Settings, system: str, prompt: str) -> str:
+def ask(settings: Settings, system: str, prompt: str, max_tokens: int | None = None) -> str:
     if not os.environ.get("ANTHROPIC_API_KEY"):
         raise LLMError("ANTHROPIC_API_KEY is not set. Copy .env.example to .env and add your key.")
     import anthropic  # lazy import keeps startup fast
@@ -17,7 +17,7 @@ def ask(settings: Settings, system: str, prompt: str) -> str:
     try:
         resp = client.messages.create(
             model=settings.model,
-            max_tokens=settings.max_tokens,
+            max_tokens=max_tokens or settings.max_tokens,
             system=system,
             messages=[{"role": "user", "content": prompt}],
         )
