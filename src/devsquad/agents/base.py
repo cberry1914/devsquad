@@ -9,7 +9,7 @@ class Agent:
     max_tokens: int | None = None
 
     def __init__(self, settings: Settings):
-        self.settings = settings
+        self.settings = settings.for_role(self.role)
 
     def run(self, prompt: str) -> str:
         return llm.ask(self.settings, self.system_prompt, prompt, self.max_tokens)

@@ -19,5 +19,8 @@ devsquad = "devsquad.cli:main"
 [tool.setuptools.packages.find]
 where = ["src"]
 
+[tool.setuptools.package-data]
+devsquad = ["assets/*.js"]
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]

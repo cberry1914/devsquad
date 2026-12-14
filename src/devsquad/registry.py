@@ -1,5 +1,6 @@
 """Project registry (SQLite). Remembers apps across restarts."""
 import re
+import shutil
 import sqlite3
 from contextlib import closing
 from dataclasses import dataclass
@@ -58,6 +59,19 @@ class Registry:
     def set_status(self, name: str, status: str) -> None:
         with closing(self._connect()) as conn, conn:
             conn.execute("UPDATE projects SET status=? WHERE name=?", (status, name))
+
+    def delete(self, name: str) -> None:
+        """Deletes the app's folder and its registry entry. Refuses folders outside the workspace."""
+        project = self.get(name)
+        if project is None:
+            return
+        target = Path(project.path).resolve()
+        if self.workspace.resolve() not in target.parents:
+            raise ValueError("Refusing to delete a folder outside the workspace.")
+        if target.exists():
+            shutil.rmtree(target)
+        with closing(self._connect()) as conn, conn:
+            conn.execute("DELETE FROM projects WHERE name=?", (name,))
 
     def get(self, name: str) -> Project | None:
         with closing(self._connect()) as conn:

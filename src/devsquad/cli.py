@@ -1,94 +1,189 @@
-"""Plain, low-CPU CLI. Blocking input(), no animation, no polling."""
-from pathlib import Path
-
-from devsquad import __version__
-from devsquad.agents.base import PingAgent
-from devsquad.agents.orchestrator import Orchestrator
+"""Plain, low-CPU menus. Blocking input(), no animation, no polling."""
+from devsquad import __version__, actions, issues, tools
 from devsquad.config import load_settings
-from devsquad.llm import LLMError
 from devsquad.registry import Registry
 
-MENU = """
-DevSquad v{version}
-  1) New project
-  2) List projects
-  3) View a project's spec
-  4) Test LLM connection
-  5) Quit
-"""
+
+def choose(prompt: str = "> ") -> str:
+    return input(prompt).strip()
 
 
-def new_project(registry: Registry, settings) -> None:
-    name = input("App name: ").strip()
-    if not name:
-        print("Name is required.")
-        return
-    request = input("What should it do? ").strip()
-    if not request:
-        print("A description is required.")
-        return
-    try:
-        project = registry.create(name, request)
-    except Exception as exc:  # e.g. duplicate name
-        print(f"Could not create project: {exc}")
-        return
-    print(f"Created '{project.name}' at {project.path}")
-    print("Orchestrator is writing the spec...")
-    try:
-        spec_path = Orchestrator(settings).create_spec(project, request)
-    except LLMError as exc:
-        print(exc)
-        return
-    registry.set_status(project.name, "spec_ready")
-    print(f"Spec saved: {spec_path}")
-    print(spec_path.read_text(encoding="utf-8"))
+def more_actions(registry: Registry, settings, project) -> bool:
+    """Rarely used actions. Returns True if the app was deleted."""
+    while True:
+        print(f"\nMore actions for {project.name}")
+        print("  1) Run the QA test")
+        print("  2) Fix QA findings (developer)")
+        print("  3) Run the security review")
+        print("  4) Fix security findings (developer)")
+        print("  5) Set the run command (manual fix)")
+        print("  6) Rebuild the app (developer)")
+        print("  7) View history log")
+        print("  8) Delete this app")
+        print("  9) Back")
+        choice = choose()
+        project = registry.get(project.name) or project
+        if choice == "1":
+            actions.qa_test(registry, settings, project)
+        elif choice == "2":
+            actions.fix_findings(registry, settings, project)
+        elif choice == "3":
+            actions.security_review(registry, settings, project)
+        elif choice == "4":
+            actions.fix_security(registry, settings, project)
+        elif choice == "5":
+            actions.set_run_command(registry, settings, project)
+        elif choice == "6":
+            actions.build_app(registry, settings, project)
+        elif choice == "7":
+            actions.view_history(project)
+        elif choice == "8":
+            if actions.delete_app(registry, project):
+                return True
+        elif choice == "9":
+            return False
+        else:
+            print("Pick 1-9.")
 
 
-def list_projects(registry: Registry) -> None:
-    projects = registry.list()
+def problems_menu(registry: Registry, settings, name: str) -> None:
+    while True:
+        project = registry.get(name)
+        if project is None:
+            return
+        open_count = len(issues.open_issues(project.path))
+        print(f"\nProblems for {project.name}   ({open_count} open)")
+        print("  1) Report a new problem")
+        print("  2) Send the open problems to the developer" + (f"   ({open_count})" if open_count else ""))
+        print("  3) View all problems")
+        print("  4) Back")
+        choice = choose()
+        if choice == "1":
+            actions.report_problem(registry, settings, project)
+        elif choice == "2":
+            actions.fix_issues(registry, settings, project)
+        elif choice == "3":
+            actions.view_problems(project)
+        elif choice == "4":
+            return
+        else:
+            print("Pick 1-4.")
+
+
+def app_screen(registry: Registry, settings, name: str) -> None:
+    while True:
+        project = registry.get(name)
+        if project is None:
+            return
+        label, key = actions.next_step(project)
+        open_count = len(issues.open_issues(project.path))
+        print(f"\n{project.name}   status: {actions.status_label(project.status)}")
+        print(actions.progress_line(project))
+        if open_count:
+            print(f"Open problems you reported: {open_count}")
+        print(f"  1) Continue: {label}   (recommended)")
+        print("  2) Run the app")
+        print("  3) Report or fix problems")
+        print("  4) View spec and reports")
+        print("  5) More actions...")
+        print("  6) Back")
+        choice = choose()
+        if choice == "1":
+            actions.do_step(key, registry, settings, project)
+        elif choice == "2":
+            actions.run_app(registry, settings, project)
+        elif choice == "3":
+            problems_menu(registry, settings, project.name)
+        elif choice == "4":
+            actions.view_documents(project)
+        elif choice == "5":
+            if more_actions(registry, settings, project):
+                return
+        elif choice == "6":
+            return
+        else:
+            print("Pick 1-6.")
+
+
+def open_app(registry: Registry, settings) -> None:
+    projects = list(reversed(registry.list()))  # newest first
     if not projects:
-        print("No projects yet.")
-    for p in projects:
-        print(f"- {p.name} [{p.status}] {p.path}")
-
-
-def view_spec(registry: Registry) -> None:
-    name = input("Project name: ").strip()
-    project = registry.get(name)
-    if not project:
-        print("No such project. Use option 2 to see names.")
+        print("No apps yet. Choose 'New app' from the main menu.")
         return
-    spec = Path(project.path) / ".devsquad" / "spec.md"
-    print(spec.read_text(encoding="utf-8") if spec.is_file() else "No spec yet.")
+    print("\nYour apps:")
+    for i, p in enumerate(projects, 1):
+        print(f"  {i}) {p.name}   {actions.status_label(p.status)}")
+    print("  0) Back")
+    choice = choose()
+    if choice in ("", "0"):
+        return
+    if choice.isdigit() and 1 <= int(choice) <= len(projects):
+        project = projects[int(choice) - 1]
+    else:
+        project = registry.get(choice)
+    if project is None:
+        print("No such app.")
+        return
+    app_screen(registry, settings, project.name)
 
 
-def test_llm(settings) -> None:
-    try:
-        print(PingAgent(settings).run("Say hello."))
-    except LLMError as exc:
-        print(exc)
+def tools_menu(registry: Registry, settings) -> None:
+    while True:
+        print("\nTools and settings")
+        print("  1) Test LLM connection")
+        print("  2) Show current settings")
+        print("  3) Check this machine")
+        print("  4) Set up browser testing")
+        print("  5) Edit my preferences")
+        print("  6) About")
+        print("  7) Back")
+        choice = choose()
+        if choice == "1":
+            tools.test_llm(settings)
+        elif choice == "2":
+            tools.show_settings(settings)
+        elif choice == "3":
+            tools.check_machine(settings)
+        elif choice == "4":
+            tools.setup_browser(settings)
+        elif choice == "5":
+            tools.preferences_menu(settings)
+        elif choice == "6":
+            tools.about(settings, registry)
+        elif choice == "7":
+            return
+        else:
+            print("Pick 1-7.")
 
 
 def main() -> None:
-    settings = load_settings()
+    try:
+        settings = load_settings()
+    except ValueError as exc:
+        print(f"There is a problem with your settings: {exc}")
+        return
     registry = Registry(settings.workspace)
-    actions = {
-        "1": lambda: new_project(registry, settings),
-        "2": lambda: list_projects(registry),
-        "3": lambda: view_spec(registry),
-        "4": lambda: test_llm(settings),
-    }
     try:
         while True:
-            print(MENU.format(version=__version__))
-            choice = input("> ").strip()
-            if choice == "5":
+            count = len(registry.list())
+            print(f"\nDevSquad v{__version__}")
+            print("  1) New app")
+            print("  2) Open an app" + (f"   ({count})" if count else ""))
+            print("  3) Tools and settings")
+            print("  4) Quit")
+            choice = choose()
+            if choice == "1":
+                name = actions.create_app(registry, settings)
+                if name:
+                    app_screen(registry, settings, name)
+            elif choice == "2":
+                open_app(registry, settings)
+            elif choice == "3":
+                tools_menu(registry, settings)
+            elif choice == "4":
                 break
-            action = actions.get(choice)
-            if action:
-                action()
             else:
-                print("Pick 1-5.")
+                print("Pick 1-4.")
     except (KeyboardInterrupt, EOFError):
         print()
     print("Bye.")
