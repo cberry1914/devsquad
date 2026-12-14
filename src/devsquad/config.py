@@ -24,7 +24,7 @@ class Settings:
     model: str
     max_tokens: int = 1000
     provider: str = "ollama"
-    ollama_url: str = "http://localhost:11434"
+    ollama_url: str = "http://127.0.0.1:11434"
     ollama_timeout: float = 900.0
     ollama_num_ctx: int = 8192
     developer_max_tokens: int = 8000
@@ -66,7 +66,7 @@ def load_settings() -> Settings:
         workspace=workspace,
         model=model,
         provider=provider,
-        ollama_url=env("DEVSQUAD_OLLAMA_URL", "http://localhost:11434"),
+        ollama_url=env("DEVSQUAD_OLLAMA_URL", "http://127.0.0.1:11434"),
         ollama_timeout=float(env("DEVSQUAD_OLLAMA_TIMEOUT", "900")),
         ollama_num_ctx=int(env("DEVSQUAD_OLLAMA_NUM_CTX", "8192")),
         developer_max_tokens=int(env("DEVSQUAD_DEVELOPER_MAX_TOKENS", "8000")),

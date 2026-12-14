@@ -20,10 +20,15 @@ class RunError(RuntimeError):
 @dataclass
 class RunningApp:
     proc: object
-    url: str
+    url: str  # used by DevSquad's own checks: the numeric address, see start_app
     port: int
     log_path: Path
     _log: object
+
+    @property
+    def display_url(self) -> str:
+        """The address to show people and open in a browser."""
+        return f"http://localhost:{self.port}"
 
     def stop(self) -> None:
         procutil.kill_tree(self.proc)
@@ -127,7 +132,9 @@ def start_app(project: Project) -> RunningApp:
         stderr=log,
         env={**os.environ, "PORT": str(port)},
     )
-    return RunningApp(proc, f"http://localhost:{port}", port, log_path, log)
+    # Internal checks use 127.0.0.1, not "localhost". On Windows "localhost" tries IPv6 (::1) first, and
+    # the app only listens on IPv4, so every new connection waited about 2 seconds before falling back.
+    return RunningApp(proc, f"http://127.0.0.1:{port}", port, log_path, log)
 
 
 def wait_ready(app: RunningApp, timeout: float = 30.0) -> bool:
@@ -162,7 +169,7 @@ def run_interactive(project: Project, wait: Callable[[str], str] = input, ready_
     stopping = threading.Event()
     try:
         if wait_ready(app, timeout=ready_timeout):
-            print(f"Running at {app.url}")
+            print(f"Running at {app.display_url}")
         else:
             still_running = app.proc.poll() is None
             text = read_log(app.log_path)

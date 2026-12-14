@@ -165,3 +165,24 @@ def test_no_false_report_when_user_stops_the_app(tmp_path, capsys):
     runner.run_interactive(project, wait=lambda _: "", ready_timeout=20)
     time.sleep(0.5)
     assert "stopped by itself" not in capsys.readouterr().out
+
+
+def test_internal_address_is_numeric_so_windows_does_not_wait_for_ipv6(tmp_path):
+    """Regression: with 'localhost', Windows tried ::1 first and every request took ~2 seconds."""
+    reg = Registry(tmp_path)
+    project = reg.create("Addr", "a")
+    runner.save_run_command(tmp_path / "addr", f'"{sys.executable}" -m http.server {{port}} --bind 127.0.0.1')
+    app = runner.start_app(project)
+    try:
+        assert app.url == f"http://127.0.0.1:{app.port}"
+        assert app.display_url == f"http://localhost:{app.port}"  # still friendly for people
+        assert runner.wait_ready(app, timeout=20)
+        assert urllib.request.urlopen(app.url, timeout=5).status == 200
+    finally:
+        app.stop()
+
+
+def test_default_ollama_address_is_numeric(tmp_path):
+    from devsquad.config import Settings
+
+    assert Settings(workspace=tmp_path, model="m").ollama_url == "http://127.0.0.1:11434"
