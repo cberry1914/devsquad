@@ -59,7 +59,7 @@ def test_open_app_lists_newest_first_and_shows_screen(env, monkeypatch, capsys):
     reg, _, tmp = env
     make(reg, tmp, "First", "built")
     make(reg, tmp, "Second", "spec_ready")
-    feed(monkeypatch, "2", "1", "6", "4")  # open list, pick #1 (newest), back, quit
+    feed(monkeypatch, "2", "1", "7", "4")  # open list, pick #1 (newest), back, quit
     cli.main()
     out = capsys.readouterr().out
     assert out.index("1) second") < out.index("2) first")
@@ -71,7 +71,7 @@ def test_open_app_lists_newest_first_and_shows_screen(env, monkeypatch, capsys):
 def test_open_app_by_typing_its_name(env, monkeypatch, capsys):
     reg, _, tmp = env
     make(reg, tmp, "Calc", "built")
-    feed(monkeypatch, "2", "calc", "6", "4")
+    feed(monkeypatch, "2", "calc", "7", "4")
     cli.main()
     assert "calc   status: built" in capsys.readouterr().out
 
@@ -87,9 +87,9 @@ def test_continue_runs_the_right_step(env, monkeypatch, status, expected):
     make(reg, tmp, "Calc", status)
     called = []
     for name in ("make_spec", "choose_stack", "build_app", "qa_test", "fix_findings", "security_review",
-                 "fix_security", "fix_issues", "view_documents"):
+                 "fix_security", "fix_issues", "write_docs", "ask_instructor", "view_documents"):
         monkeypatch.setattr(actions, name, lambda *a, _n=name, **k: called.append(_n))
-    feed(monkeypatch, "1", "6")
+    feed(monkeypatch, "1", "7")
     cli.app_screen(reg, settings, "calc")
     assert called == [expected]
 
@@ -97,12 +97,12 @@ def test_continue_runs_the_right_step(env, monkeypatch, status, expected):
 def test_progress_line_reflects_the_app(env):
     reg, _, tmp = env
     project = make(reg, tmp, "Calc", "spec_ready")
-    assert actions.progress_line(project) == "Progress:  spec [x]   stack [ ]   build [ ]   QA [ ]   security [ ]"
+    assert actions.progress_line(project) == "Progress:  spec [x]   stack [ ]   build [ ]   QA [ ]   security [ ]   docs [ ]"
     arch = tmp / "calc" / ".devsquad" / "architecture"
     arch.mkdir(parents=True)
     (arch / "adr-001-stack.md").write_text("x")
     reg.set_status("calc", "qa_failed")
-    assert actions.progress_line(reg.get("calc")) == "Progress:  spec [x]   stack [x]   build [x]   QA [!]   security [ ]"
+    assert actions.progress_line(reg.get("calc")) == "Progress:  spec [x]   stack [x]   build [x]   QA [!]   security [ ]   docs [ ]"
     reg.set_status("calc", "qa_passed")
     assert "QA [x]" in actions.progress_line(reg.get("calc"))
 
@@ -111,7 +111,7 @@ def test_progress_line_reflects_the_app(env):
 def test_delete_needs_the_exact_name(env, monkeypatch, capsys):
     reg, settings, tmp = env
     make(reg, tmp, "Calc", "built")
-    feed(monkeypatch, "5", "8", "nope", "9", "6")  # more, delete, wrong name, back, back
+    feed(monkeypatch, "6", "8", "nope", "9", "7")  # more, delete, wrong name, back, back
     cli.app_screen(reg, settings, "calc")
     assert reg.get("calc") is not None and (tmp / "calc").exists()
     assert "Cancelled" in capsys.readouterr().out
@@ -120,7 +120,7 @@ def test_delete_needs_the_exact_name(env, monkeypatch, capsys):
 def test_delete_removes_files_and_leaves_the_screen(env, monkeypatch):
     reg, settings, tmp = env
     make(reg, tmp, "Calc", "built")
-    feed(monkeypatch, "5", "8", "calc")  # no more input needed: the screen closes itself
+    feed(monkeypatch, "6", "8", "calc")  # no more input needed: the screen closes itself
     cli.app_screen(reg, settings, "calc")
     assert reg.get("calc") is None and not (tmp / "calc").exists()
 
@@ -168,7 +168,7 @@ def test_creating_an_app(env, monkeypatch, capsys):
 
 def test_new_app_opens_its_screen(env, monkeypatch, capsys):
     monkeypatch.setattr(actions, "make_spec", lambda r, s, p: r.set_status(p.name, "spec_ready"))
-    feed(monkeypatch, "1", "Calc", "adds numbers", "6", "4")  # new app, name, text, back from app screen, quit
+    feed(monkeypatch, "1", "Calc", "adds numbers", "7", "4")  # new app, name, text, back from app screen, quit
     cli.main()
     assert "calc   status: spec ready" in capsys.readouterr().out
 
@@ -245,14 +245,16 @@ def test_security_is_the_step_after_qa(env):
     assert actions.next_step(reg.get("calc")) == ("Fix the security findings (developer)", "fix_security")
     assert "security [!]" in actions.progress_line(reg.get("calc"))
     stages.set_result(tmp / "calc", "security", "passed")
-    assert actions.next_step(reg.get("calc")) == ("All checks passed. View the reports", "docs")
+    assert actions.next_step(reg.get("calc")) == ("Write the documentation (instructor)", "docs_write")
+    stages.set_result(tmp / "calc", "docs", "done")
+    assert actions.next_step(reg.get("calc")) == ("All steps are done. Ask the instructor about this app", "ask")
     assert "QA [x]   security [x]" in actions.progress_line(reg.get("calc"))
 
 
 def test_more_actions_lists_the_security_items(env, monkeypatch, capsys):
     reg, settings, tmp = env
     make(reg, tmp, "Calc", "built")
-    feed(monkeypatch, "5", "9", "6")
+    feed(monkeypatch, "6", "9", "7")
     cli.app_screen(reg, settings, "calc")
     out = capsys.readouterr().out
     assert "3) Run the security review" in out and "4) Fix security findings (developer)" in out

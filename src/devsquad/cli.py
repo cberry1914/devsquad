@@ -1,5 +1,5 @@
 """Plain, low-CPU menus. Blocking input(), no animation, no polling."""
-from devsquad import __version__, actions, issues, tools
+from devsquad import __version__, actions, issues, stages, tools
 from devsquad.config import load_settings
 from devsquad.registry import Registry
 
@@ -70,6 +70,27 @@ def problems_menu(registry: Registry, settings, name: str) -> None:
             print("Pick 1-4.")
 
 
+def instructor_menu(registry: Registry, settings, name: str) -> None:
+    while True:
+        project = registry.get(name)
+        if project is None:
+            return
+        written = stages.load(project.path).get("docs") == "done"
+        print(f"\nInstructor for {project.name}   (documentation: {'written' if written else 'not written yet'})")
+        print("  1) Ask a question")
+        print("  2) Write or refresh the documentation")
+        print("  3) Back")
+        choice = choose()
+        if choice == "1":
+            actions.ask_instructor(registry, settings, project)
+        elif choice == "2":
+            actions.write_docs(registry, settings, project)
+        elif choice == "3":
+            return
+        else:
+            print("Pick 1-3.")
+
+
 def app_screen(registry: Registry, settings, name: str) -> None:
     while True:
         project = registry.get(name)
@@ -83,26 +104,29 @@ def app_screen(registry: Registry, settings, name: str) -> None:
             print(f"Open problems you reported: {open_count}")
         print(f"  1) Continue: {label}   (recommended)")
         print("  2) Run the app")
-        print("  3) Report or fix problems")
-        print("  4) View spec and reports")
-        print("  5) More actions...")
-        print("  6) Back")
+        print("  3) Ask the instructor")
+        print("  4) Report or fix problems")
+        print("  5) View spec and reports")
+        print("  6) More actions...")
+        print("  7) Back")
         choice = choose()
         if choice == "1":
             actions.do_step(key, registry, settings, project)
         elif choice == "2":
             actions.run_app(registry, settings, project)
         elif choice == "3":
-            problems_menu(registry, settings, project.name)
+            instructor_menu(registry, settings, project.name)
         elif choice == "4":
-            actions.view_documents(project)
+            problems_menu(registry, settings, project.name)
         elif choice == "5":
+            actions.view_documents(project)
+        elif choice == "6":
             if more_actions(registry, settings, project):
                 return
-        elif choice == "6":
+        elif choice == "7":
             return
         else:
-            print("Pick 1-6.")
+            print("Pick 1-7.")
 
 
 def open_app(registry: Registry, settings) -> None:

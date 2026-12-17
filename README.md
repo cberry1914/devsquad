@@ -22,7 +22,7 @@ pytest
 ```
 
 ## Status
-Orchestrator (spec), Architect (stack gate + ADR), Developer (builds the app, fixes QA findings), QA (checks the running app against the spec, saves a report and regression tests), local-model support. Security (code scanners, runtime checks, quote-checked AI review) is built. The instructor comes next, then Docker.
+Orchestrator (spec), Architect (stack gate + ADR), Developer (builds the app, fixes QA findings), QA (checks the running app against the spec, saves a report and regression tests), local-model support. Security (code scanners, runtime checks, quote-checked AI review) is built. The instructor (answers questions from the app's own files, writes the documentation) is built. Docker comes next.
 
 ## Menus
 Main menu: New app, Open an app, Tools and settings, Quit. Opening an app shows its progress and one recommended next step. 'Report or fix problems' lets you describe bugs you find; the developer fixes them and QA guards against them coming back.

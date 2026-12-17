@@ -185,10 +185,10 @@ def test_app_screen_shows_open_count_and_problems_item(env, monkeypatch, capsys)
     reg, settings, _, path = env
     issues.add(path, "Broken")
     issues.add(path, "Also broken")
-    feed(monkeypatch, "6")
+    feed(monkeypatch, "7")
     cli.app_screen(reg, settings, "calc")
     out = capsys.readouterr().out
-    assert "Open problems you reported: 2" in out and "3) Report or fix problems" in out
+    assert "Open problems you reported: 2" in out and "4) Report or fix problems" in out
     assert "Continue: Send your reported problems to the developer (2 open)" in out
 
 

@@ -6,6 +6,7 @@ from pathlib import Path
 from devsquad import browser, issues, runner, stages
 from devsquad.agents.architect import Architect
 from devsquad.agents.developer import Developer
+from devsquad.agents.instructor import Instructor
 from devsquad.agents.orchestrator import Orchestrator
 from devsquad.agents.qa import QA
 from devsquad.agents.security import Security
@@ -46,10 +47,11 @@ def progress_line(project: Project) -> str:
     stack = arch.is_dir() and any(arch.glob("adr-*-stack.md"))
     built = project.status in BUILT
     qa = {"qa_passed": "[x]", "qa_failed": "[!]"}.get(project.status, "[ ]")
-    security = {"passed": "[x]", "failed": "[!]"}.get(stages.load(project.path).get("security"), "[ ]")
+    done = stages.load(project.path)
+    security = {"passed": "[x]", "failed": "[!]"}.get(done.get("security"), "[ ]")
     mark = lambda ok: "[x]" if ok else "[ ]"  # noqa: E731
     return (f"Progress:  spec {mark(spec)}   stack {mark(stack)}   build {mark(built)}   "
-            f"QA {qa}   security {security}")
+            f"QA {qa}   security {security}   docs {mark(done.get('docs') == 'done')}")
 
 
 def next_step(project: Project) -> tuple[str, str]:
@@ -64,7 +66,9 @@ def next_step(project: Project) -> tuple[str, str]:
             return "Fix the security findings (developer)", "fix_security"
         if security != "passed":
             return "Run the security review", "security"
-        return "All checks passed. View the reports", "docs"
+        if stages.load(project.path).get("docs") != "done":
+            return "Write the documentation (instructor)", "docs_write"
+        return "All steps are done. Ask the instructor about this app", "ask"
     steps = {
         "created": ("Write the spec (orchestrator)", "spec"),
         "spec_ready": ("Choose the tech stack (architect)", "stack"),
@@ -96,6 +100,10 @@ def do_step(key: str, registry: Registry, settings, project: Project) -> None:
         fix_security(registry, settings, project)
     elif key == "fix_issues":
         fix_issues(registry, settings, project)
+    elif key == "docs_write":
+        write_docs(registry, settings, project)
+    elif key == "ask":
+        ask_instructor(registry, settings, project)
     else:
         view_documents(project)
 
@@ -246,6 +254,34 @@ def fix_security(registry: Registry, settings, project: Project) -> None:
     print("Run the QA test again, then the security review, to check the result.")
 
 
+# --------------------------------------------------------------------- instructor
+def ask_instructor(registry: Registry, settings, project: Project) -> None:
+    instructor = Instructor(settings)
+    print("Ask me anything about this app: how it works, how to run it, why a choice was made, what a report means.")
+    print("Press Enter on an empty line to finish.")
+    history: list[tuple[str, str]] = []
+    while True:
+        question = input("\nYour question: ").strip()
+        if not question:
+            return
+        answer = instructor.ask(registry.get(project.name) or project, question, history)
+        print("\n" + answer.text)
+        if answer.sources:
+            print("\nSources: " + ", ".join(answer.sources))
+        for note in answer.notes:
+            print(f"({note})")
+        history.append((question, answer.text))
+
+
+def write_docs(registry: Registry, settings, project: Project) -> None:
+    print("The instructor is writing the documentation. This reads your files and asks the model two questions...")
+    paths = Instructor(settings).write_docs(registry.get(project.name) or project, registry)
+    print("Documentation written:")
+    for path in paths:
+        print(f"  {path}")
+    print("Choose 'View spec and reports' to read it.")
+
+
 # ----------------------------------------------------------- problems you report
 def report_problem(registry: Registry, settings, project: Project) -> None:
     print("Describe the problem. Say what you did, what happened, and what you expected.")
@@ -362,7 +398,10 @@ def view_documents(project: Project) -> None:
     candidates = [("Spec", meta / "spec.md"), ("Stack proposal", arch / "stack-proposal.md")]
     if arch.is_dir():
         candidates += [(f"Decision record ({p.name})", p) for p in sorted(arch.glob("adr-*.md"))]
+    docs = meta / "docs"
+    candidates += [(f"Documentation: {p.stem}", p) for p in sorted(docs.glob("*.md"))] if docs.is_dir() else []
     candidates += [("QA report", meta / "reports" / "qa-report.md"),
+                   ("Security report", meta / "reports" / "security-report.md"),
                    ("QA findings", meta / "reports" / "qa-findings.md"),
                    ("Build notes", meta / "build-notes.md")]
     docs = [(name, path) for name, path in candidates if path.is_file()]

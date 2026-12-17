@@ -537,6 +537,7 @@ def test_building_clears_earlier_review_results(env, monkeypatch):
 
     reg, project, dev, tmp = env
     stages.set_result(tmp / "test-app", "security", "passed")
+    stages.set_result(tmp / "test-app", "docs", "done")  # documentation is stale once the code changes
     script = iter([WORK, DONE])
     monkeypatch.setattr(llm, "converse", lambda *a, **k: next(script))
     _, completed = dev.build(project, reg, ask_user=inputs())
